@@ -1,0 +1,73 @@
+#t_block temporary assigned to an outer view inside a block
+fn NAME(c: bool) -> u64 { let w: view str = "x"; if yes() { w = mk(3)[0..50] }; let z = mk(9); read(w) + z.len() }
+#t_loop temporaries from each loop turn
+fn NAME(c: bool) -> u64 { let w: view str = "x"; for i in 0..4 { w = mk(i)[0..44] }; read(w) }
+#t_loop_prev last turn's temporary read this turn
+fn NAME(c: bool) -> u64 { let w: view str = "x"; let t: u64 = 0; for i in 0..4 { t += read(w); w = mk(i)[0..44] }; t }
+#t_loop_state temporary carried in loop state
+fn NAME(c: bool) -> u64 { loop (i: u64 = 0, w: view str = "x") { if i == 3 { break read(w) }; continue(i + 1, mk(i)[0..44]) } }
+#t_ret temporary's view returned
+fn NAME(c: bool) -> view str { if c { mk(3)[0..44] } else { "x" } }
+#t_ret_hold holder of a temporary returned
+fn NAME(c: bool) -> H { hold(mk(3)) }
+#t_list temporary's view pushed to a list
+fn NAME(c: bool) -> u64 { let hs: Vec<view str> = []; for i in 0..3 { let w: view str = mk(i)[0..44]; hs.push(w) }; read(hs[0]) }
+#t_list2 same without the inner binding
+fn NAME(c: bool) -> u64 { let hs: Vec<view str> = []; if yes() { stash(mut hs, mk(4)[0..44]) }; read(hs[0]) }
+#t_holder temporary stored in a holder field
+fn NAME(c: bool) -> u64 { let h = H { v: "x" }; for i in 0..3 { h.v = mk(i)[0..44] }; read(h.v) }
+#t_setview temporary stored by a callee
+fn NAME(c: bool) -> u64 { let h = H { v: "x" }; if yes() { setview(mut h, mk(3)) }; read(h.v) }
+#t_ifexpr if-expression of temporaries
+fn NAME(c: bool) -> u64 { let w: view str = if c { mk(1)[0..44] } else { mk(2)[0..44] }; let z = mk(8); read(w) + z.len() }
+#t_match match on a temporary's payload
+fn NAME(c: bool) -> u64 { let w: view str = "x"; match some(c) { .Some(x) => { w = x }, .None => {} }; read(w) }
+#t_is payload of a temporary option kept outside the if
+fn NAME(c: bool) -> u64 { let w: view str = "x"; if some(c) is .Some(x) { w = x[0..9] }; read(w) }
+#t_letelse payload of a temporary option by let-else
+fn NAME(c: bool) -> u64 { let .Some(x) = some(c) else { return 0 }; let w: view str = x; let z = mk(8); read(w) + z.len() }
+#t_clo temporary leaves a closure
+fn NAME(c: bool) -> u64 { let w: view str = "x"; twice() { w = mk(3)[0..44] }; read(w) }
+#t_blockexpr block value is a view of its local
+fn NAME(c: bool) -> u64 { let w: view str = { let s = mk(3); s[0..44] }; read(w) }
+#t_coalesce default is a temporary
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = v.get_view(if c { 0 } else { 5 }) ?? mk(3); let z = mk(8); read(w) + z.len() }
+#t_interp view of interpolated text
+fn NAME(c: bool) -> u64 { let w: view str = "x"; for i in 0..3 { w = "number $i and a long enough tail to be on the heap" }; read(w) }
+#t_struct_loop struct of temporary views in a loop
+fn NAME(c: bool) -> u64 { let h = hold("x"); for i in 0..3 { h = hold(mk(i)) }; read(h.v) }
+#t_pick temporaries through pick in a loop
+fn NAME(c: bool) -> u64 { let w: view str = "x"; for i in 0..3 { w = pick(w, mk(i), c) }; read(w) }
+#fork_view a task reads text the parent changes
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { let s = mk(1); let r: u64 = 0
+    scope { let t = fork { read(s) }; s = mk(2); r = std.tasks.Task.join_ok(move t) }
+    r }
+#fork_vec a task reads a vec the parent grows
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { let v = one(mk(1)); let r: u64 = 0
+    scope { let t = fork { read(v[0]) }; v.push(mk(2)); r = std.tasks.Task.join_ok(move t) }
+    r }
+#fork_two two tasks change the same vec
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { let v = one(mk(1))
+    scope { let a = fork { v.push(mk(2)); 1u64 }; let b = fork { v.push(mk(3)); 1u64 }; std.tasks.Task.join_ok(move a); std.tasks.Task.join_ok(move b) }
+    v.len() }
+#fork_num two tasks add to the same number
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { let n: u64 = 0
+    scope { let a = fork { n += 1; 1u64 }; let b = fork { n += 2; 1u64 }; std.tasks.Task.join_ok(move a); std.tasks.Task.join_ok(move b) }
+    n }
+#fork_ret a task returns a view of its own local
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { let r: u64 = 0
+    scope { let t = fork { let s = mk(1); s[0..5] }; let w: view str = std.tasks.Task.join_ok(move t); r = read(w) }
+    r }
+#fork_loop tasks in a loop read a per-turn local
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { scope { for i in 0..3 { let s = mk(i); let t = fork { read(s) }; std.tasks.Task.cancel(move t) } }
+    1 }
+#par_mut par_for closure pushes to a shared vec
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { let v = one(mk(1)); let out: Vec<u64> = []
+    std.tasks.par_for(v) { x => out.push(read(x)) }
+    out.len() }
+#par_num par_for closure adds to a shared number
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { let v = one(mk(1)); let n: u64 = 0
+    std.tasks.par_for(v) { x => n += read(x) }
+    n }
+#race_mut two race arms change the same text
+fn NAME(c: bool) -> u64 needs { std.tasks.Tasks } { let s = mk(1); let n = race { { s.push("a"); 1u64 }, { s.push("b"); 2u64 } }; n + s.len() }

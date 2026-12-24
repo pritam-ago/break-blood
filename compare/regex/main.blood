@@ -1,0 +1,35 @@
+namespace rxb;
+
+fn spans(b: buf<regex.Span>) -> str { let s = "".clone(); for i in 0..b.len() { let x = b.get(i); s.push("${x.lo}-${x.hi},") }; s }
+fn caps(o: Option<regex.Captures>) -> str {
+    let s = "".clone()
+    if o is .Some(c) { for i in 0..c.len() { match c.get(i) { .Some(x) => s.push("${x.lo}-${x.hi},"), .None => s.push("x,") } } }
+    s
+}
+fn pieces(d: str, sep: u8) -> Vec<str> {
+    let v: Vec<str> = []
+    let from: u64 = 0
+    for i in 0..d.len() { if d.byte(i) == sep { v.push(d[from..i].clone()); from = i + 1 } }
+    if from < d.len() || sep == 31 { v.push(d[from..d.len()].clone()) }
+    v
+}
+fn one(rec: str) -> str fails { regex.Refused } {
+    let f = pieces(rec, 31)
+    let m = regex.Matcher.compile(f[0], budget: .Runtime)?
+    let l = regex.Matcher.compile(f[0], budget: .Runtime, longest: true)?
+    let s = "".clone()
+    for i in 1..f.len() {
+        s.push("${regex.is_match(m, f[i])}/${m.matches(f[i])}/")
+        s.push(spans(regex.find_all(l, f[i]))); s.push("/")
+        s.push(caps(m.captures(f[i]))); s.push(";")
+    }
+    s
+}
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let b = std.sys.Stdio.read_all_bytes(400000000)?
+    let d = std.text.from_utf8(std.slice.to_vec<u8>(b.view_of())) catch { std.Malformed => "".clone() }
+    for rec in pieces(d, 30) {
+        let o = one(rec) catch { regex.Refused { .. } => "R".clone() }
+        std.sys.Stdio.write_out("${o}\n")?
+    }
+}

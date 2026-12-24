@@ -1,0 +1,6 @@
+Package {
+    name: "rxb"
+    entry: "rxb.main"
+    caps: [.Stdio]
+    deps: [ Dep { name: "regex", source: .Blood } ]
+}

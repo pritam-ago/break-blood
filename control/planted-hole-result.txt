@@ -1,0 +1,13 @@
+programs 400 failed batches 0
+    218  safe: blood accepts, rust accepts
+     54  safe: blood accepts, rust refuses
+     10  safe: blood refuses, rust refuses
+     35  unsafe: blood accepts, rust refuses
+     83  unsafe: blood refuses, rust refuses
+      3  [access]aliased_call_arguments
+     34  [access]live_view
+     55  [access]use_after_move
+      1  [access]view_escapes
+     14  ran: crash
+    286  ran: right
+      7  ran: wrong answer

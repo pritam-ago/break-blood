@@ -1,0 +1,38 @@
+name: Test the latest Blood release
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: quick or full
+        default: quick
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - run: rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
+      - run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 libclang-rt-18-dev
+      - name: Install Blood
+        run: |
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Test
+        env:
+          SIZE: ${{ inputs.size || 'quick' }}
+        run: |
+          set -o pipefail
+          ./run.sh "$SIZE" | tee result.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; grep -E '^(blood|==|TOTAL|RESULT)' result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

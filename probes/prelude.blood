@@ -1,0 +1,32 @@
+namespace p
+pub struct P { name: str, tags: Vec<str> }
+pub struct H { v: view str }
+pub fn mk(k: u64) -> str {
+    let s = "heap text that is well over the inline size "
+    for i in 0..k { s.push("ab") }
+    s
+}
+pub fn ms(k: u64) -> str {
+    let s = "tiny"
+    for i in 0..k { s.push("q") }
+    s
+}
+pub fn yes() -> bool { true }
+pub fn one(move s: str) -> Vec<str> { let v: Vec<str> = []; v.push(move s); v }
+pub fn read(w: view str) -> u64 {
+    let t: u64 = 7
+    for i in 0..w.len() { t = (t * 31 + w.byte(i).to_u64()) % 1000003 }
+    t
+}
+pub fn sink(move s: str) -> u64 { read(s) }
+pub fn first(v: Vec<str>) -> view str { v[0] }
+pub fn pick(a: view str, b: view str, c: bool) -> view str { if c { a } else { b } }
+pub fn grow(mut v: Vec<str>, c: bool) { if c { v.push(mk(3)) } }
+pub fn swapin(mut v: Vec<str>, move s: str) { v.clear(); v.push(move s) }
+pub fn setname(mut p: P, move s: str) { p.name = move s }
+pub fn addtag(mut p: P, move s: str) { p.tags.push(move s) }
+pub fn nameof(p: P) -> view str { p.name }
+pub fn whole(s: str) -> view str { s[0..s.len()] }
+pub fn hold(w: view str) -> H { H { v: w } }
+pub fn setview(mut h: H, w: view str) { h.v = w }
+pub fn stash(mut hs: Vec<view str>, move w: view str) { hs.push(move w) }

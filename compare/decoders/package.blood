@@ -1,0 +1,6 @@
+Package {
+    name: "dec"
+    entry: "dec.main"
+    caps: [.Stdio]
+    deps: [ Dep { name: "toml", source: .Blood }, Dep { name: "xz", source: .Blood }, Dep { name: "brotli", source: .Blood } ]
+}

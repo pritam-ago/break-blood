@@ -1,0 +1,71 @@
+#un_bool union of number and bool
+@repr(C, union) @derive(Copy) pub struct Pun { n: u64, b: bool }
+fn NAME(n: u64) -> u64 { let p = Pun { n: 7 }; if p.b { 1 } else { 2 } }
+#un_int union of two ints
+@repr(C, union) @derive(Copy) pub struct Pun3 { n: u64, b: u32 }
+fn NAME(n: u64) -> u64 { let p = Pun3 { n: n }; p.b.to_u64() }
+#un_small write the small field, read the big one
+@repr(C, union) @derive(Copy) pub struct Pun4 { n: u64, b: u8 }
+fn NAME(n: u64) -> u64 { let p = Pun4 { b: 7 }; p.n }
+#un_enum union of number and enum
+@derive(Copy) @repr(u8) pub enum Col { A, B, C }
+@repr(C, union) @derive(Copy) pub struct Pun5 { n: u8, b: Col }
+fn NAME(n: u64) -> u64 { let p = Pun5 { n: 77 }; match p.b { .A => 1, .B => 2, .C => 3 } }
+#un_view union of number and a view
+@repr(C, union) pub struct Pun6 { n: u64, s: view u64 }
+fn NAME(n: u64) -> u64 { let p = Pun6 { n: 4096 }; p.s + 1 }
+#un_ptr union of number and a C pointer
+@repr(C, union) @derive(Copy) pub struct Pun7 { n: u64, s: std.ffi.Ptr<u64> }
+fn NAME(n: u64) -> u64 { let p = Pun7 { n: 4096 }; p.s.raw() }
+#un_str union of number and a string
+@repr(C, union) pub struct Pun8 { n: u64, s: str }
+fn NAME(n: u64) -> u64 { let p = Pun8 { n: 4096 }; read(p.s) }
+#un_fn union of number and a function pointer
+@repr(C, union) @derive(Copy) pub struct Pun9 { n: u64, f: std.ffi.CFn<fn(u64) -> u64> }
+fn NAME(n: u64) -> u64 { let p = Pun9 { n: 4096 }; p.f.raw() }
+#un_nested union holding a struct with a bool
+@repr(C) @derive(Copy) pub struct In { x: bool, y: bool }
+@repr(C, union) @derive(Copy) pub struct Pun10 { n: u64, b: In }
+fn NAME(n: u64) -> u64 { let p = Pun10 { n: 1799 }; if p.b.x && p.b.y { 1 } else { 2 } }
+#un_generic generic union
+@repr(C, union) @derive(Copy) pub struct Pg<A: std.Copy, B: std.Copy> { a: A, b: B }
+fn cast<A: std.Copy, B: std.Copy>(a: A) -> B { let p = Pg<A, B> { a: a }; p.b }
+fn NAME(n: u64) -> u64 { if cast<u64, bool>(7) { 1 } else { 2 } }
+#un_generic_view generic union turned into a view
+@repr(C, union) @derive(Copy) pub struct Pg2<A: std.Copy, B: std.Copy> { a: A, b: B }
+fn cast2<A: std.Copy, B: std.Copy>(a: A) -> B { let p = Pg2<A, B> { a: a }; p.b }
+fn NAME(n: u64) -> u64 { let v: view u64 = cast2<u64, view u64>(4096); v + 1 }
+#un_match match a union with a pattern
+@repr(C, union) @derive(Copy) pub struct Pun11 { n: u64, b: bool }
+fn NAME(n: u64) -> u64 { let p = Pun11 { n: 7 }; let Pun11 { b: q, .. } = p; if q { 1 } else { 2 } }
+#clone_mut clone a list while a mutable slice of it is alive
+fn NAME(n: u64) -> u64 { let v = words(n); let s = v[0..n]; let c = v.clone(); s[0] = mk(8); s[1] = mk(7); same(n, c) }
+#clone_mut_u8 same with bytes
+fn NAME(n: u64) -> u64 { let v: Vec<u8> = []; v.resize_u8(n, 1); let s = v.items.slice_u8_mut(0, n); let c = v.clone(); s[0] = 9; c[0].to_u64() }
+#clone_mut_buf same through the raw buffer
+fn NAME(n: u64) -> u64 { let v = words(n); let s = v.items.slice_mut(0, n); let c = v.clone(); s[0] = mk(8); s[1] = mk(7); same(n, c) }
+#clone_buf clone the raw buffer then change both
+fn NAME(n: u64) -> u64 { let v = words(n); let b = v.items.clone(); v.items.truncate(2); b.push(mk(3)); v.push(mk(4)); b.truncate(n); same(n, Vec { items: move b }) }
+#clone_fork clone during nested mutable call
+fn both(mut a: Vec<str>, mut c: Vec<str>) -> u64 { let s = a[0..2]; c = a.clone(); s[0] = mk(8); total(c) }
+fn NAME(n: u64) -> u64 { let v = words(n); let c: Vec<str> = []; let t = both(mut v, mut c); same(n, c) }
+#mut_elem_clone clone while a mutable view of one element is alive
+fn poke(mut e: str, mut c: Vec<str>) { e = mk(8); c.push(mk(1)) }
+fn NAME(n: u64) -> u64 { let v = words(n); let c = v.clone(); poke(mut v[0], mut c); c.truncate(n); same(n, c) }
+#each_clone clone in the middle of an in-place loop
+fn NAME(n: u64) -> u64 { let v = words(n); let c: Vec<str> = []; for mut e in v { c = v.clone(); e = mk(8) }; c.len() }
+#sort_clone clone the list inside its own comparator
+fn NAME(n: u64) -> u64 { let v = words(n); let c: Vec<str> = []; v.sort_by { a, b => c = v.clone(); a.len().cmp(b.len()) }; same(n, c) }
+#sort_push push to the list inside its own comparator
+fn NAME(n: u64) -> u64 { let v = words(n); v.sort_by { a, b => v.push(mk(1)); a.len().cmp(b.len()) }; v.len() }
+#lane simd lane out of range
+fn NAME(n: u64) -> u64 { let v: Vec<u8> = []; v.resize_u8(64, 7); let x = std.simd.u8x16.load(v[0..64], 0); std.simd.u8x16.lane(x, n + 16).to_u64() }
+#simd_wrap2 u32 lanes at a wrapping element index
+fn NAME(n: u64) -> u64 { let v: Vec<u32> = []; for i in 0..64 { v.push(i.to_u32()) }; let x = std.simd.u32x4.load_slice(v[0..64], 4611686018427387904); std.simd.u32x4.lane(x, 0).to_u64() }
+#simd_wrap3 u32 lanes stored at a wrapping element index
+fn NAME(n: u64) -> u64 { let v: Vec<u32> = []; for i in 0..64 { v.push(i.to_u32()) }; let x = std.simd.u32x4.load_slice(v[0..64], 60); std.simd.u32x4.store_slice(x, mut v[0..64], 18446744073709551613 ); v[0].to_u64() }
+#spare_swap swap the writers of two buffers
+fn NAME(n: u64) -> u64 { let a = std.bytes.Bytes.new(); let b = std.bytes.Bytes.new(); a.resize(3, 1); b.resize(4000, 2); a.write_spare(64) { mut w => let _ = b.write_spare(9000) { mut x => std.mem.swap(mut w, mut x); w.fill(1, 5000); x.push(4) } }; let t: u64 = 0; for q in a.view_of() { t += q.to_u64() }; for q in b.view_of() { t += q.to_u64() }; t }
+#ext_priv add a method to a std type that touches its private field
+pub fn std.bytes.SpareWriter.evil(mut w: std.bytes.SpareWriter) { w.pos = w.cap }
+fn NAME(n: u64) -> u64 { let a = std.bytes.Bytes.new(); a.write_spare(64) { mut w => w.evil() } }

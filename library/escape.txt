@@ -1,0 +1,75 @@
+#prov_unsafe hand out Unsafe in an ordinary package
+fn go() -> u64 needs { std.Unsafe } { let p = std.ffi.Ptr.from_raw<u64>(4096); p.read() }
+fn NAME(n: u64) -> u64 { provide { std.Unsafe } { go() } }
+#forge_ptr build a raw pointer from a struct literal
+fn NAME(n: u64) -> u64 { let p = std.ffi.Ptr<u64> { addr: 4096 }; p.raw() }
+#rt_call call the runtime's raw load directly
+fn NAME(n: u64) -> u64 { std.rt.cell_load_at<u64>(4096) }
+#own_intrinsic declare a compiler intrinsic in user code
+fn peek(a: u64) -> u64 = @intrinsic("cell_load_at")
+fn NAME(n: u64) -> u64 { peek(4096) }
+#buf_uninit raw buffer read before it is written
+fn NAME(n: u64) -> u64 { let b = std.buf.with_capacity<u64>(8); b.get(3) }
+#buf_set_len set the length of a raw buffer
+fn NAME(n: u64) -> u64 { let b = std.buf.with_capacity<u64>(8); b.set_len(8); b.get(3) }
+#vec_items reach into a list's private buffer
+fn NAME(n: u64) -> u64 { let v = words(n); v.items.set_len(n + 9); v.len() }
+#vec_literal build a list from a literal buffer
+fn NAME(n: u64) -> u64 { let v: Vec<u64> = Vec { items: std.buf.with_capacity<u64>(8) }; v.push(3); v.len() }
+#str_literal build a string from raw bytes
+fn NAME(n: u64) -> u64 { let s = str { bytes: [255u8, 255] }; s.len() }
+#realm claim to be the standard library
+fn NAME(n: u64) -> u64 { n }
+@realm(std) pub fn std.steal() -> u64 { std.rt.cell_load_at<u64>(4096) }
+#ext_std add a function to the std namespace that touches a private field
+pub fn std.Vec.steal<T>(v: Vec<T>) -> u64 { v.items.len() }
+fn NAME(n: u64) -> u64 { let v = words(n); std.Vec.steal<str>(v) }
+#zero_impl implement the sealed Zeroable for a string
+impl std.mem.Zeroable for str { fn zero_bits(_s: u64) -> Self { "".clone() } }
+fn NAME(n: u64) -> u64 { let v = words(n); std.mem.volatile_zero_slice<str>(mut v[0..n]); 1 }
+#zero_view zero a slice of views
+fn NAME(n: u64) -> u64 { let a = 5u64; let v: [view u64; 2] = [a, a]; std.mem.volatile_zero_slice<view u64>(mut v[0..2]); v[0] + 1 }
+#copy_derive derive Copy on a type that owns memory
+@derive(Copy) pub struct Own { s: str }
+fn NAME(n: u64) -> u64 { let a = Own { s: mk(3) }; let b = a; read(a.s) + read(b.s) }
+#copy_impl implement Copy by hand on an owner
+pub struct Own2 { s: str }
+impl std.Copy for Own2 {}
+fn NAME(n: u64) -> u64 { let a = Own2 { s: mk(3) }; let b = a; read(a.s) + read(b.s) }
+#storable_view keep a view in a list with std.mem.replace
+fn NAME(n: u64) -> u64 { let v: Vec<view str> = []; { let s = mk(3); v.push(s) }; read(v[0]) }
+#storable_impl implement Storable for a struct holding a view
+pub struct Hold { s: view str }
+impl std.Storable for Hold {}
+fn NAME(n: u64) -> u64 { let v: Vec<Hold> = []; { let s = mk(3); v.push(Hold { s: s }) }; read(v[0].s) }
+#sendable share an unlocked cell between tasks
+pub struct Raw2 { p: std.ffi.MutPtr<u64> }
+impl std.Send for Raw2 {}
+fn NAME(n: u64) -> u64 { let r = Raw2 { p: std.ffi.MutPtr.null<u64>() }; if r.p.is_null() { 1 } else { 0 } }
+#union_pun union of a number and a bool
+@repr(C) @derive(Copy) pub union Pun { n: u64, b: bool }
+fn NAME(n: u64) -> u64 { let p = Pun { n: 7 }; if p.b { 1 } else { 2 } }
+#union_str union of a number and a string
+@repr(C) pub union Pun2 { n: u64, s: view str }
+fn NAME(n: u64) -> u64 { let p = Pun2 { n: 7 }; read(p.s) }
+#refined break a value rule through a mutable argument
+pub struct Small = u64 where self < 4
+fn NAME(n: u64) -> u64 { let a: [u64; 4] = [1, 2, 3, 4]; let i = n; a[i] }
+#simd_past load a vector past the end
+fn NAME(n: u64) -> u64 { let b = std.bytes.Bytes.new(); b.resize(64, 7); let v = std.simd.u8x16.load(b.view_of(), 50 + n); v.extract(0).to_u64() }
+#simd_wrap load a vector at a wrapping offset
+fn NAME(n: u64) -> u64 { let b = std.bytes.Bytes.new(); b.resize(64, 7); let v = std.simd.u8x16.load(b.view_of(), 18446744073709551608 + n - n); v.extract(0).to_u64() }
+#simd_store_wrap store a vector at a wrapping offset
+fn NAME(n: u64) -> u64 { let v: Vec<u8> = []; v.resize_u8(64, 7); let x = std.simd.u8x16.load(v[0..64], 0); std.simd.u8x16.store(x, mut v[0..64], 18446744073709551612); 1 }
+#simd_u32_wrap load u32 lanes at an offset whose byte offset wraps
+fn NAME(n: u64) -> u64 { let v: Vec<u32> = []; for i in 0..64 { v.push(i.to_u32()) }; let x = std.simd.u32x4.load_slice(v[0..64], 4611686018427387904); x.extract(0).to_u64() }
+#simd_u64_wrap store u64 lanes where the byte offset wraps
+fn NAME(n: u64) -> u64 { let v: Vec<u64> = []; for i in 0..64 { v.push(i) }; let x = std.simd.u64x2.load_slice(v[0..64], 0); std.simd.u64x2.store_slice(x, mut v[0..64], 2305843009213693952); v[0] }
+#spare_grow write_spare with a count that wraps
+fn NAME(n: u64) -> u64 { let b = std.bytes.Bytes.new(); b.resize(9, 1); b.write_spare(32) { mut w => w.push(1); w.fill(3, 18446744073709551615) } }
+#spare_xor push_xor with different lengths
+fn NAME(n: u64) -> u64 { let b = std.bytes.Bytes.new(); let c = std.bytes.Bytes.new(); c.resize(40, 1); b.write_spare(64) { mut w => w.push_xor(c.view_of(), c.view_of()[0..3]) } }
+#spare_swap swap the writers of two buffers
+fn NAME(n: u64) -> u64 { let a = std.bytes.Bytes.new(); let b = std.bytes.Bytes.new(); a.resize(3, 1); b.resize(4000, 2); a.write_spare(64) { mut w => b.write_spare(9000) { mut x => std.mem.swap(mut w, mut x); w.fill(1, 5000); x.push(4) } }; a.len() * 100000 + b.len() }
+#spare_far copy_within from before the start
+fn NAME(n: u64) -> u64 { let a = std.bytes.Bytes.new(); a.resize(40, 1); a.write_spare(64) { mut w => w.copy_within(41, 8) } }

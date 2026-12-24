@@ -1,0 +1,28 @@
+namespace dec;
+
+fn hex(v: Vec<u8>) -> str {
+    let d = "0123456789abcdef"
+    let s = "".clone()
+    for b in v { let i = b.to_u64(); s.push(d[i / 16..i / 16 + 1]); s.push(d[i % 16..i % 16 + 1]) }
+    s
+}
+fn run(tag: u8, d: [u8]) -> str {
+    if tag == 74 { let v = std.json.Value.parse_bytes(d) catch { _ => return "E".clone() }; return v.encode() }
+    if tag == 84 { let o = std.bytes.Bytes.new(); toml.json_into(d, mut o) catch { _ => return "E".clone() }; return std.text.from_utf8(std.slice.to_vec<u8>(o.view_of())) catch { std.Malformed => "BADUTF8".clone() } }
+    if tag == 90 { return hex(std.compress.deflate.inflate_raw(d, 100000) catch { _ => return "E".clone() }) }
+    if tag == 88 { return hex(xz.decompress(d, 100000) catch { _ => return "E".clone() }) }
+    if tag == 66 { return hex(brotli.decompress(d, 100000) catch { _ => return "E".clone() }) }
+    if tag == 83 { return hex(std.compress.zstd.decompress(d, 100000) catch { _ => return "E".clone() }) }
+    "?".clone()
+}
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let b = std.sys.Stdio.read_all_bytes(400000000)?
+    let d = b.view_of()
+    let at: u64 = 0
+    while at < d.len {
+        let n = d[at + 1].to_u64() + d[at + 2].to_u64() * 256 + d[at + 3].to_u64() * 65536
+        let o = run(d[at], d[at + 4..at + 4 + n])
+        std.sys.Stdio.write_out("${o}\u{1e}")?
+        at += 4 + n
+    }
+}

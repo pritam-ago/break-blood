@@ -1,0 +1,14 @@
+pub struct Oops { n: u64 }
+pub struct Rng { s: u64 }
+fn Rng.next(mut r: Rng) -> u64 { r.s = (r.s * 6364136 + 12345) % 2147483647; r.s / 7 }
+fn words(n: u64) -> Vec<str> { let v: Vec<str> = []; let r = Rng { s: 99 }; for i in 0..n { let s = mk(r.next() % 9); s.push("${r.next() % 1000}"); v.push(move s) }; v }
+fn total(v: Vec<str>) -> u64 { let t: u64 = 0; for x in v { t += read(x) }; t }
+fn rnd(mut r: Rng) -> Ordering { let k = r.next() % 3; if k == 0 { .Less } else { if k == 1 { .Greater } else { .Equal } } }
+fn same(n: u64, v: Vec<str>) -> u64 { let w = words(n); if v.len() != n { return 111 }; if total(w) == total(v) { 1 } else { 222 } }
+pub struct Bad { s: str, h: u64 }
+impl std.Eq for Bad { fn eq(a: Bad, b: Bad) -> bool { (a.h + b.h) % 3 == 0 } }
+impl std.Hash for Bad { fn hash(a: Bad) -> u64 { a.h % 2 } }
+impl std.Ord for Bad { fn cmp(a: Bad, b: Bad) -> Ordering { if (a.h * 7 + b.h * 3) % 5 < 2 { .Less } else { .Greater } } fn unordered(_v: Bad) -> bool { false } }
+fn sortf(mut v: Vec<str>, n: u64) -> u64 fails { Oops } { let k: u64 = 0; v.sort_by { a, b => k += 1; if k > n * 2 { fail Oops { n: 1 } }; if a.len() < b.len() { Ordering.Greater } else { Ordering.Less } }?; 1 }
+fn sortg(mut v: Vec<str>, n: u64) -> u64 fails { Oops } { let k: u64 = 0; v.sort_unstable_by { a, b => k += 1; if k > n * 2 { fail Oops { n: 1 } }; if a.len() < b.len() { Ordering.Greater } else { Ordering.Less } }?; 1 }
+fn makef(mut m: Map<u64, str>, i: u64) -> u64 fails { Oops } { let s = m.get_or_insert_with(i) { if i % 3 == 0 { fail Oops { n: 1 } }; mk(i % 5) }?; read(s) }

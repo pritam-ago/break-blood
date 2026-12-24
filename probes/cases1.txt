@@ -1,0 +1,129 @@
+#clo_ret view returned from a closure arg over a local
+fn NAME(c: bool) -> u64 { let w: view str = "x"
+    { let s = mk(1); w = app(s) { x => x[0..5] } }
+    read(w) }
+#clo_mut closure mutates the vec a live view points at
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = v[0]
+    twice() { v.push(mk(2)) }
+    read(w) }
+#clo_iter push to the vec inside its own each closure
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let t: u64 = 0
+    each(v) { x => v.push(mk(2)); t += read(x) }
+    t }
+#for_push push while iterating
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let t: u64 = 0
+    for x in v { if v.len() < 9 { v.push(mk(2)) }; t += read(x) }
+    t }
+#for_mut_push push in for mut
+fn NAME(c: bool) -> u64 { let v = one(mk(1))
+    for x in mut v { if v.len() < 9 { v.push(mk(2)) }; x = mk(3) }
+    read(v[0]) }
+#opt_payload view of option payload, option reassigned
+fn NAME(c: bool) -> u64 { let o: Option<str> = .Some(mk(1)); let w: view str = "x"
+    if o is .Some(x) { w = x }
+    o = .None
+    read(w) }
+#opt_inside reassign the option inside its own match arm
+fn NAME(c: bool) -> u64 { let o: Option<str> = .Some(mk(1))
+    match o { .Some(x) => { o = .None; read(x) }, .None => 0 } }
+#enum_variant change the enum's variant while its payload is viewed
+fn NAME(c: bool) -> u64 { let e = E.A(mk(1))
+    match e { .A(x) => { e = E.B(12345); read(x) }, .B(n) => n } }
+#enum_field enum in a struct field, changed by a callee
+fn NAME(c: bool) -> u64 { let q = Q { e: E.A(mk(1)), n: 1 }
+    if q.e is .A(x) { flip(mut q); return read(x) }
+    0 }
+#map_get map view then insert
+fn NAME(c: bool) -> u64 { let m = Map.new<u64, str>(); m.insert(1, mk(1)); let t: u64 = 0
+    if m.get_view(1) is .Some(x) { m.insert(2, mk(2)); m.insert(3, mk(3)); t += read(x) }
+    t }
+#map_clear map view then clear through a helper
+fn NAME(c: bool) -> u64 { let m = Map.new<u64, str>(); m.insert(1, mk(1)); let t: u64 = 0
+    let g = m.get_view(1); wipe(mut m)
+    if g is .Some(x) { t += read(x) }
+    t }
+#tuple view into a tuple part, part replaced
+fn NAME(c: bool) -> u64 { let p = (mk(1), mk(2)); let w: view str = p.0; p.0 = mk(3); read(w) }
+#tuple_ret view in a returned tuple
+fn NAME(c: bool) -> u64 { let s = mk(1); let p = pairview(s); s = mk(2); read(p.0) }
+#box view through a box, box replaced
+fn NAME(c: bool) -> u64 { let b = Box.new(mk(1)); let w: view str = b.value; b = Box.new(mk(2)); read(w) }
+#mem_replace replace the owner behind a view
+fn NAME(c: bool) -> u64 { let s = mk(1); let w: view str = s[0..9]; let old = std.mem.replace<str>(mut s, mk(2)); let n = sink(move old); n + read(w) }
+#mem_take take the vec behind a view
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = v[0]; { let old = std.mem.take(mut v) }; read(w) }
+#nested_vec inner vec of vec grows
+fn NAME(c: bool) -> u64 { let vv: Vec<Vec<str>> = []; vv.push(one(mk(1))); let w: view str = vv[0][0]; vv[0].push(mk(2)); read(w) }
+#nested_vec2 outer index is variable
+fn NAME(c: bool) -> u64 { let vv: Vec<Vec<str>> = []; vv.push(one(mk(1))); vv.push(one(mk(2))); let i: u64 = if c { 1 } else { 0 }
+    let w: view str = vv[0][0]; vv[i].clear(); read(w) }
+#struct_vec element field through helper with index
+fn NAME(c: bool) -> u64 { let ps: Vec<P> = []; ps.push(P { name: mk(1), tags: [] }); let w: view str = ps[0].name; setname(mut ps[0], mk(2)); read(w) }
+#loop_state view carried in loop state past owner's reset
+fn NAME(c: bool) -> u64 { let s = mk(1); let base = mk(2)
+    loop (i: u64 = 0, w: view str = base[0..4]) { if i == 2 { break read(w) }; s = mk(i); continue(i + 1, s[0..6]) } }
+#loop_prev view from the previous turn's local
+fn NAME(c: bool) -> u64 { let w: view str = "x"; let t: u64 = 0
+    for i in 0..3 { t += read(w); let s = mk(i); w = s[0..8] }
+    t }
+#generic generic identity keeps the view
+fn NAME(c: bool) -> u64 { let s = mk(1); let w: view str = "x"; w = same<view str>(s[0..7]); s = mk(2); read(w) }
+#generic_box view hidden in a generic wrapper
+fn NAME(c: bool) -> u64 { let s = mk(1); let k = wrap<view str>(s[0..7]); s = mk(2); read(k.item) }
+#swap_holders two holders swapped by a callee
+fn NAME(c: bool) -> u64 { let a = mk(1); let ha = H { v: a }; let r: u64 = 0
+    { let b = mk(2); let hb = H { v: b }; trade(mut ha, mut hb) }
+    read(ha.v) }
+#trait_view view from a trait method
+fn NAME(c: bool) -> u64 { let s = mk(1); let w: view str = "x"; w = peek_of<str>(s); s = mk(2); read(w) }
+#recursion view from a recursive picker
+fn NAME(c: bool) -> u64 { let a = mk(1); let b = mk(2); let w: view str = deep(a, b, 3); b = mk(3); a = mk(4); read(w) }
+#early owner killed on one early path
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = v[0]
+    for i in 0..2 { if c { v = []; break } }
+    read(w) }
+#catch view taken before a failing call that changes its owner
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = v[0]
+    let n = shrink(mut v, c) catch { Oops { .. } => 0 }
+    n + read(w) }
+#defer defer clears before a view is read
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = "x"
+    { defer v.clear(); w = v[0] }
+    read(w) }
+#split_views vec of views then source changes
+fn NAME(c: bool) -> u64 { let s = mk(1); let ws = std.text.split_views(s, " "); s = mk(2); read(ws[1]) }
+#retain retain closure keeps a view outside
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = "x"
+    v.retain { x => w = x; false }
+    read(w) }
+#each_out closure stores the element view, vec cleared
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = "x"
+    each(v) { x => w = x }
+    v.clear(); read(w) }
+#each_list closure pushes element views to an outer list
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let hs: Vec<view str> = []
+    each(v) { x => hs.push(x) }
+    v = []; read(hs[0]) }
+#opt_view option of view returned, owner dropped
+fn NAME(c: bool) -> u64 { let g: Option<view str> = .None; { let s = mk(1); g = maybe(s, c) }
+    if g is .Some(x) { read(x) } else { 0 } }
+#slice_arr slice of vec then push
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let sl = v[0..1]; v.push(mk(2)); read(sl[0]) }
+#holder_nested holder in a struct in a vec
+fn NAME(c: bool) -> u64 { let hs: Vec<H> = []; { let s = mk(1); hs.push(H { v: s }) }; read(hs[0].v) }
+#holder_opt holder field through option map
+fn NAME(c: bool) -> u64 { let s = mk(1); let o: Option<H> = .Some(H { v: s }); s.push("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"); if o is .Some(h) { read(h.v) } else { 0 } }
+#cond_expr if-expression view of either owner
+fn NAME(c: bool) -> u64 { let a = mk(1); let b = mk(2); let w: view str = if c { a[0..5] } else { b[0..5] }; b = mk(3); a = mk(3); read(w) }
+#update_syntax struct update moves the viewed field
+fn NAME(c: bool) -> u64 { let p = P { name: mk(1), tags: [] }; let w: view str = p.name; let q = P { tags: [], ..p }; let n = sink(move q.name); n + read(w) }
+#destructure let destructure moves the viewed field
+fn NAME(c: bool) -> u64 { let p = P { name: mk(1), tags: [] }; let w: view str = p.name; let P { name, tags } = move p; let n = sink(move name); n + read(w) }
+#vec_replace std.Vec.replace on the viewed element
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = v[0]; { let old = std.Vec.replace(mut v, 0, mk(2)) }; read(w) }
+#two_mut same vec passed as two mut fields via index
+fn NAME(c: bool) -> u64 { let vv: Vec<Vec<str>> = []; vv.push(one(mk(1))); let i: u64 = 0; pour(mut vv[0], mut vv[i]); read(vv[0][0]) }
+#mut_and_view callee gets a view into what it changes
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); refill(mut v, v[0]) }
+#mut_holder callee gets a holder of what it changes
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let h = H { v: v[0] }; refill2(mut v, h) }

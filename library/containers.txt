@@ -1,0 +1,133 @@
+#maps six containers against a plain table, u64 keys and str keys
+fn val(mut r: Rng) -> str { let s = mk(r.next() % 40); s.push("#${r.next()}"); s }
+fn key(k: u64) -> str { let s = "${k * 7919}".clone(); if k % 3 == 0 { s.push("-a-rather-long-key-that-lives-on-the-heap") }; s }
+fn chk(o: Option<str>, want: str) -> u64 { match o { .Some(x) => if x == want { 0 } else { 1 }, .None => if want.len() == 0 { 0 } else { 1 } } }
+fn sess(seed: u64, span: u64, steps: u64) -> u64 {
+  let r = Rng { s: seed }
+  let t: Vec<str> = []
+  for i in 0..span { t.push("".clone()) }
+  let a = Map.new<u64, str>()
+  let b = Map.new<str, str>()
+  let c = std.OrderedMap.new<u64, str>()
+  let d = std.BTreeMap.new<str, str>()
+  let e = std.BTreeMap.new<u64, str>()
+  let f = std.BTreeSet.new<u64>()
+  let g = std.BitSet.new()
+  let bad: u64 = 0
+  for i in 0..steps {
+    let k = r.next() % span
+    let op = r.next() % 100
+    let grow = if (i / 400) % 2 == 0 { 60u64 } else { 25u64 }
+    if op < grow {
+      let v = val(mut r)
+      t[k] = v.clone()
+      a.insert(k, v.clone())
+      b.insert(key(k), v.clone())
+      c.insert(k, v.clone())
+      d.insert(key(k), v.clone())
+      e.insert(k, move v)
+      f.insert(k)
+      g.set(k)
+    } else { if op < 90 {
+      let w = t[k].clone()
+      if op % 2 == 0 { bad += chk(a.remove(k), w) } else { bad += chk(a.shift_remove(k), w) * 10 }
+      if op % 3 == 0 { bad += chk(b.remove(key(k)), w) * 100 } else { bad += chk(b.shift_remove(key(k)), w) * 100 }
+      bad += chk(c.remove(k), w) * 1000
+      bad += chk(d.remove(key(k)), w) * 10000
+      bad += chk(e.remove(k), w) * 100000
+      if f.remove(k) != (w.len() != 0) { bad += 1000000 }
+      if g.clear(k) != (w.len() != 0) { bad += 1000000 }
+      t[k] = "".clone()
+    } else {
+      let w = t[k].clone()
+      bad += chk(a.get_cloned(k), w)
+      bad += chk(b.get_cloned(key(k)), w) * 100
+      bad += chk(c.get_cloned(k), w) * 1000
+      bad += chk(d.get_cloned(key(k)), w) * 10000
+      bad += chk(e.get_cloned(k), w) * 100000
+    } }
+    if i % 97 == 0 {
+      let n: u64 = 0
+      for x in t { if x.len() != 0 { n += 1 } }
+      if a.len() != n || b.len() != n || c.len() != n || d.len() != n || e.len() != n || f.len() != n || g.count_ones() != n { bad += 10000000 }
+      let q: u64 = 0
+      let fs = f.to_vec_cloned()
+      for j in 0..span { if t[j].len() != 0 { if fs[q] != j { bad += 100000000 }; q += 1 } }
+      let z = a.clone()
+      let y = d.clone()
+      let u = c.clone()
+      if i % 3 == 0 { z.clear(); y.clear(); u.clear() }
+      a.insert(k, mk(1)); a.remove(k); if t[k].len() != 0 { a.insert(k, t[k].clone()) }
+    }
+  }
+  bad
+}
+fn NAME(n: u64) -> u64 { let bad: u64 = 0; for s in 1..9 { bad += sess(s * 1000 + n, 3 + s * s * 5, 600 + n / 2) }; bad }
+#sorts every sort against each other and a checksum
+fn NAME(n: u64) -> u64 {
+  let bad: u64 = 0
+  for s in 1..13 {
+    let r = Rng { s: s * 77 + n }
+    let v: Vec<u64> = []
+    let shape = s % 4
+    for i in 0..n { let x = r.next(); if shape == 0 { v.push(x) } else { if shape == 1 { v.push(x % 5) } else { if shape == 2 { v.push(i / 9 * 9 + x % 2) } else { v.push(18446744073709551615 - x * 6000000000) } } } }
+    let a = v.clone(); let b = v.clone(); let c = v.clone(); let d = v.clone(); let e = v.clone()
+    a.sort()
+    a.len()
+    std.slice.sort_u64(mut b[0..n])
+    std.slice.sort_u64_stable(mut c[0..n])
+    d.sort_unstable_by { x, y => x.cmp(y) }
+    let h = std.BinaryHeap.from_vec<u64>(move e)
+    let es = h.into_sorted_vec()
+    if a != b { bad += 1 }
+    if a != c { bad += 10 }
+    if a != d { bad += 100 }
+    if a != es { bad += 1000 }
+    let x0: u64 = 0; let x1: u64 = 0
+    for i in 0..n { x0 = x0 ^ v[i]; x1 = x1 ^ a[i]; if i > 0 { if a[i - 1] > a[i] { bad += 10000 } } }
+    if x0 != x1 { bad += 100000 }
+    let w = words(n); let w2 = w.clone()
+    w.sort(); w2.sort_by { p, q => p.cmp(q) }
+    if w != w2 { bad += 1000000 }
+  }
+  bad
+}
+#heap_slot heap, slot map and list edits against a reference
+fn NAME(n: u64) -> u64 {
+  let r = Rng { s: n + 3 }
+  let bad: u64 = 0
+  let h = std.BinaryHeap.new<str>()
+  let hr: Vec<str> = []
+  let m = std.SlotMap.new<str>()
+  let ks: Vec<std.SlotMap.Key<str>> = []
+  let kv: Vec<str> = []
+  let dead: Vec<std.SlotMap.Key<str>> = []
+  let l: Vec<str> = []
+  for i in 0..n {
+    let s = mk(r.next() % 30); s.push("${r.next() % 90}")
+    if r.next() % 5 < 3 {
+      h.push(s.clone()); hr.push(s.clone()); hr.sort()
+      ks.push(m.insert(s.clone())); kv.push(s.clone())
+      let at = r.next() % (l.len() + 1)
+      let _ = l.insert(at, move s) catch { NotFound => () }
+    } else { if hr.len() > 0 {
+      let want = hr[hr.len() - 1].clone()
+      if h.pop() is .Some(x) { if x != want { bad += 1 } } else { bad += 10 }
+      hr.truncate(hr.len() - 1)
+      let j = r.next() % ks.len()
+      let kk = ks[j]
+      if m.remove(kk) is .Some(x) { if x != kv[j] { bad += 100 } } else { bad += 1000 }
+      dead.push(kk)
+      ks.swap(j, ks.len() - 1); ks.truncate(ks.len() - 1)
+      kv.swap(j, kv.len() - 1); kv.truncate(kv.len() - 1)
+      let at = r.next() % l.len()
+      let c = l.clone()
+      let g = l.remove(at) catch { NotFound => "".clone() }
+      if c[at] != g { bad += 100000 }
+      if c.len() != l.len() + 1 { bad += 1000000 }
+      for q in at..l.len() { if l[q] != c[q + 1] { bad += 1000000 } }
+    } }
+    if i % 31 == 0 { for q in 0..ks.len() { if m.get_view(ks[q]) is .Some(x) { if x != kv[q] { bad += 10000000 } } else { bad += 10000000 } }; for q in dead { if m.contains(q) { bad += 100000000 } } }
+  }
+  bad
+}

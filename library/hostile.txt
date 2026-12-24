@@ -1,0 +1,66 @@
+#sort_rand sort_by with a random comparator
+fn NAME(n: u64) -> u64 { let v = words(n); let r = Rng { s: 5 }; v.sort_by { a, b => rnd(mut r) }; same(n, v) }
+#slice_sort_rand slice sort_by with a random comparator
+fn NAME(n: u64) -> u64 { let v = words(n); let r = Rng { s: 5 }; std.slice.sort_by<str>(mut v[0..n]) { a, b => rnd(mut r) }; same(n, v) }
+#unstable_rand sort_unstable_by with a random comparator
+fn NAME(n: u64) -> u64 { let v = words(n); let r = Rng { s: 5 }; v.sort_unstable_by { a, b => rnd(mut r) }; same(n, v) }
+#sort_always_lt comparator always says less
+fn NAME(n: u64) -> u64 { let v = words(n); v.sort_by { a, b => Ordering.Less }; same(n, v) }
+#unstable_always_lt comparator always says less
+fn NAME(n: u64) -> u64 { let v = words(n); v.sort_unstable_by { a, b => Ordering.Less }; same(n, v) }
+#unstable_always_gt comparator always says greater
+fn NAME(n: u64) -> u64 { let v = words(n); v.sort_unstable_by { a, b => Ordering.Greater }; same(n, v) }
+#sort_fail comparator fails in the middle
+fn NAME(n: u64) -> u64 { let v = words(n); let k: u64 = 0; let e = sortf(mut v, n) catch { Oops { .. } => 5 }; same(n, v) }
+#unstable_fail unstable comparator fails in the middle
+fn NAME(n: u64) -> u64 { let v = words(n); let e = sortg(mut v, n) catch { Oops { .. } => 5 }; same(n, v) }
+#bad_ord sort a type whose order is inconsistent
+fn NAME(n: u64) -> u64 { let v: Vec<Bad> = []; for i in 0..n { v.push(Bad { s: mk(i % 5), h: i * 13 % 101 }) }; v.sort(); let t: u64 = 0; for x in v { t += read(x.s) }; let q: u64 = 0; for i in 0..n { q += read(mk(i % 5)) }; if q == t { 1 } else { 222 } }
+#bad_map map whose keys hash and compare inconsistently
+fn NAME(n: u64) -> u64 { let m = Map.new<Bad, str>(); for i in 0..n { m.insert(Bad { s: mk(i % 5), h: i * 13 % 101 }, mk(i % 7)); if i % 3 == 0 { m.remove(Bad { s: mk(1), h: i }) } }; let t: u64 = 0; for x in m.values_view() { t = (t + read(x)) % 1000003 }; m.clear(); 1 }
+#bad_set set whose items hash and compare inconsistently
+fn NAME(n: u64) -> u64 { let m = std.Set.new<Bad>(); for i in 0..n { m.insert(Bad { s: mk(i % 5), h: i * 13 % 101 }) }; m.len(); 1 }
+#bad_btree BTreeMap with an inconsistent order
+fn NAME(n: u64) -> u64 { let m = std.BTreeMap.new<Bad, str>(); for i in 0..n { m.insert(Bad { s: mk(i % 5), h: i * 13 % 101 }, mk(i % 7)); if i % 3 == 0 { m.remove(Bad { s: mk(1), h: i * 7 % 101 }) } }; 1 }
+#bad_heap heap with an inconsistent order
+fn NAME(n: u64) -> u64 { let h = std.BinaryHeap.new<Bad>(); for i in 0..n { h.push(Bad { s: mk(i % 5), h: i * 13 % 101 }); if i % 3 == 0 { if h.pop() is .Some(x) { read(x.s) } } }; 1 }
+#bad_ordmap OrderedMap with inconsistent keys
+fn NAME(n: u64) -> u64 { let m = std.OrderedMap.new<Bad, str>(); for i in 0..n { m.insert(Bad { s: mk(i % 5), h: i * 13 % 101 }, mk(i % 7)); if i % 3 == 0 { m.remove(Bad { s: mk(1), h: i }) } }; 1 }
+#rotate_bad slice rotate with a bad range
+fn NAME(n: u64) -> u64 { let v = words(n); std.slice.rotate<str>(mut v[0..n], 1, n + 5, n + 9); total(v) }
+#rotate_rev slice rotate with a reversed range
+fn NAME(n: u64) -> u64 { let v = words(n); std.slice.rotate<str>(mut v[0..n], 5, 2, 1); same(n, v) }
+#copy_within_bad Bytes.copy_within past the end
+fn NAME(n: u64) -> u64 { let b = std.bytes.Bytes.new(); b.resize(64, 7); b.copy_within(60, 0, n); b.len() }
+#copy_within_wrap Bytes.copy_within with a wrapping count
+fn NAME(n: u64) -> u64 { let b = std.bytes.Bytes.new(); b.resize(64, 7); b.copy_within(8, 16, 18446744073709551608); b.len() }
+#slice_copy_within_wrap slice copy_within with a wrapping count
+fn NAME(n: u64) -> u64 { let v: Vec<u64> = []; for i in 0..64 { v.push(i) }; std.slice.copy_within<u64>(mut v[0..64], 8, 16, 18446744073709551608); v[9] }
+#cap_huge Vec.with_capacity of a size that overflows
+fn NAME(n: u64) -> u64 { let v = std.Vec.with_capacity<u64>(2305843009213693953); v.push(n); v.push(2); v[1] }
+#cap_huge_str same with a 24 byte element
+fn NAME(n: u64) -> u64 { let v = std.Vec.with_capacity<str>(768614336404564651); v.push(mk(1)); v.push(mk(2)); v.len() }
+#reserve_huge Bytes.reserve that overflows
+fn NAME(n: u64) -> u64 { let b = std.bytes.Bytes.new(); b.resize(10, 1); b.reserve(18446744073709551610); b.resize(20, 2); b.len() }
+#map_huge Map.with_capacity that overflows
+fn NAME(n: u64) -> u64 { let m = std.Map.with_capacity<u64, str>(9223372036854775809); m.insert(1, mk(1)); m.len() }
+#map_reserve_huge Map.reserve that overflows
+fn NAME(n: u64) -> u64 { let m = Map.new<u64, str>(); m.insert(1, mk(1)); m.reserve(18446744073709551615); m.insert(2, mk(1)); m.len() }
+#bitset_huge BitSet.with_capacity at the top of the range
+fn NAME(n: u64) -> u64 { let b = std.BitSet.with_capacity(18446744073709551615); b.insert(5); b.len() }
+#slot_raw SlotMap key made from a raw number
+fn NAME(n: u64) -> u64 { let m = std.SlotMap.new<str>(); let k = m.insert(mk(1)); let t: u64 = 0; for i in 0..n { if std.SlotMap.Key.from_raw<str>(i * 4294967296 + i) is .Some(q) { if m.get_view(q) is .Some(x) { t += read(x) } } }; t; 1 }
+#unit_vec list of zero-size values
+fn NAME(n: u64) -> u64 { let v: Vec<()> = []; for i in 0..n { v.push(()) }; v.truncate(3); v.len() }
+#str_mid slice in the middle of a character
+fn NAME(n: u64) -> u64 { let s = "héé".clone(); let w: view str = s[0..2]; w.len() }
+#str_rev reversed slice bounds
+fn NAME(n: u64) -> u64 { let s = mk(1); let a = n; let w: view str = s[a..2]; w.len() }
+#swap_same swap an element with itself
+fn NAME(n: u64) -> u64 { let v = words(n); std.slice.swap<str>(mut v[0..n], 3, 3); same(n, v) }
+#dedup dedup with an inconsistent rule
+fn NAME(n: u64) -> u64 { let v = words(n); let r = Rng { s: 3 }; v.dedup_by { a, b => r.next() % 2 == 0 }; total(v); 1 }
+#map_make get_or_insert_with whose maker fails
+fn NAME(n: u64) -> u64 { let m = Map.new<u64, str>(); for i in 0..n { let e = makef(mut m, i) catch { Oops { .. } => 5 } }; let t: u64 = 0; for x in m.values_view() { t = (t + read(x)) % 1000003 }; 1 }
+#chunk0 chunks_mut_each with zero
+fn NAME(n: u64) -> u64 { let v = words(n); std.slice.chunks_mut_each<str>(mut v[0..n], 0) { i, mut c => c[0] = mk(1) }; 1 }

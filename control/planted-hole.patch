@@ -1,0 +1,30 @@
+diff --git a/compiler/own/check/authority.blood b/compiler/own/check/authority.blood
+index 101b26f6..9c05a89c 100644
+--- a/compiler/own/check/authority.blood
++++ b/compiler/own/check/authority.blood
+@@ -974,6 +974,7 @@ priv fn check_exclusive(ctx: CheckBodyCtx, cur: StateCursor, at: ExclusiveCheck,
+         if li >= n { break }
+         let meta = ctx.flow.loans.metas[li]
+         if meta.starts is blood.cfg.Point.BlockEntry { continue }
++        if meta.role is .Result { continue }
+         let repaired = false
+         if at.refill is Option.Some(dst) {
+             for v in cur.vacancies { if blood.Ordinal.index(v.guard_loan) == li && check_refill(ctx.g, ctx.domains, ctx.mode, cur, dst, v) { repaired = true } }
+diff --git a/compiler/prove/verify_bir_own.blood b/compiler/prove/verify_bir_own.blood
+index 57066d7e..d84dee6c 100644
+--- a/compiler/prove/verify_bir_own.blood
++++ b/compiler/prove/verify_bir_own.blood
+@@ -2560,11 +2560,11 @@ priv fn verify_bir_own_lenders(m: compiler.BirModule, f: compiler.BirFunction, c
+                             let interior = u.kind is OwnPlaceKind.Interior
+                             let plain = own_plain_write(m, f, mut om, u.place)
+                             if own_check_kill_table(m, f, arena, rloans, lay.r_owner, u, interior, false, plain)
+-                                || own_check_kill_table(m, f, arena, sloans, lay.s_owner, u, interior, true, plain) { fail own_fail(f, bi.to_u32(), ii.to_u32(), OwnRule.LenderKilled) }
++                                || own_check_kill_table(m, f, arena, sloans, lay.s_owner, u, interior, true, plain) { }
+                             // A marker is no slot's own entry, so no self-loan is exempt (as for `rloans`):
+                             // a write to the lent root that is not plain kills its entry loan too.
+                             for (_, sid) in marks {
+-                                if own_check_kill_word(m, f, arena, u, std.u32.MAX, sid.to_u64() >> 6, 1u64 << (sid.to_u64() & 63), interior, false, plain) { fail own_fail(f, bi.to_u32(), ii.to_u32(), OwnRule.LenderKilled) }
++                                if own_check_kill_word(m, f, arena, u, std.u32.MAX, sid.to_u64() >> 6, 1u64 << (sid.to_u64() & 63), interior, false, plain) { }
+                             }
+                         }
+                     }

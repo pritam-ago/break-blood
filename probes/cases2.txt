@@ -1,0 +1,101 @@
+#generic generic identity keeps the view
+fn NAME(c: bool) -> u64 { let s = mk(1); let z: view str = s[0..7]; let w: view str = same<view str>(move z); s = mk(2); read(w) }
+#generic_box view hidden in a generic wrapper
+fn NAME(c: bool) -> u64 { let s = mk(1); let z: view str = s[0..7]; let k = wrap<view str>(move z); s = mk(2); read(k.item) }
+#each_list closure pushes element views to an outer list
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let hs: Vec<view str> = []
+    each(v) { x => hs.push(move x) }
+    v = []; read(hs[0]) }
+#vec_replace Vec.replace on the viewed element
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); let w: view str = v[0]; { let old = try std.Vec.replace(mut v, 0, mk(2)) }; read(w) }
+#swap_remove element viewed then swap_remove
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); v.push(mk(2)); let w: view str = v[1]; { let old = try v.swap_remove(0) }; read(w) }
+#reverse view an element then reverse the vec: the view must not change
+fn NAME(c: bool) -> u64 { let v = one(mk(1)); v.push(mk(2)); let w: view str = v[0]; v.reverse(); read(w) }
+#sort view an element then sort
+fn NAME(c: bool) -> u64 { let v = one("zz".clone()); v.push("aa".clone()); let w: view str = v[0]; v.sort(); read(w) }
+#fork_view a task reads text the parent changes
+fn NAME(c: bool) -> u64 { provide { std.tasks.PoolTasks } { let s = mk(1); let r: u64 = 0
+    scope { let t = fork { read(s) }; s = mk(2); r = std.tasks.Task.join_ok(move t) }
+    r } }
+#fork_vec a task reads a vec the parent grows
+fn NAME(c: bool) -> u64 { provide { std.tasks.PoolTasks } { let v = one(mk(1)); let r: u64 = 0
+    scope { let t = fork { read(v[0]) }; v.push(mk(2)); r = std.tasks.Task.join_ok(move t) }
+    r } }
+#fork_two two tasks change the same vec
+fn NAME(c: bool) -> u64 { provide { std.tasks.PoolTasks } { let v = one(mk(1))
+    scope { let a = fork { v.push(mk(2)); 1u64 }; let b = fork { v.push(mk(3)); 1u64 }; std.tasks.Task.join_ok(move a); std.tasks.Task.join_ok(move b) }
+    v.len() } }
+#fork_ret a task returns a view of its own local
+fn NAME(c: bool) -> u64 { provide { std.tasks.PoolTasks } { let r: u64 = 0
+    scope { let t = fork { let s = mk(1); s[0..5] }; let w: view str = std.tasks.Task.join_ok(move t); r = read(w) }
+    r } }
+#par_mut par_for closure pushes to a shared vec
+fn NAME(c: bool) -> u64 { provide { std.tasks.PoolTasks } { let v = one(mk(1)); let out: Vec<u64> = []
+    std.tasks.par_for(v) { x => out.push(read(x)) }
+    out.len() } }
+#mutex_out view leaves a mutex closure
+fn NAME(c: bool) -> u64 { let m = std.sync.Mutex.new(mk(1)); let w: view str = "x"
+    m.with { mut v => w = v }
+    m.with { mut v => v = mk(2) }
+    let s = std.sync.Mutex.into_inner(move m); read(w) + read(s) }
+#mutex_ret view returned by a mutex closure
+fn NAME(c: bool) -> u64 { let m = std.sync.Mutex.new(mk(1)); let w: view str = m.with { mut v => v[0..5] }
+    m.with { mut v => v = mk(2) }
+    let s = std.sync.Mutex.into_inner(move m); read(w) + read(s) }
+#shared_ret view returned by a shared closure, then released
+fn NAME(c: bool) -> u64 { let m = std.sync.Shared.new(mk(1)); let w: view str = m.with { v => v[0..5] }
+    std.sync.Shared.release(move m); read(w) }
+#arena_out arena slice kept past its block
+fn NAME(c: bool) -> u64 { let xs: [u64] = []
+    provide { std.mem.Arena } { xs = std.slice.new(4u64, 2u64) }
+    xs[0] }
+#arena_opt arena slice leaves inside an option
+fn NAME(c: bool) -> u64 { let o: Option<[u64]> = .None
+    provide { std.mem.Arena } { let xs: [u64] = std.slice.new(4u64, 2u64); o = .Some(xs) }
+    if o is .Some(x) { x[0] } else { 0 } }
+#arena_vec arena slice leaves inside a vec
+fn NAME(c: bool) -> u64 { let o: Vec<[u64]> = []
+    provide { std.mem.Arena } { let xs: [u64] = std.slice.new(4u64, 2u64); o.push(move xs) }
+    o[0][0] }
+#arena_inner inner arena's slice in the outer arena's block
+fn NAME(c: bool) -> u64 { provide { std.mem.Arena } { let xs: [u64] = std.slice.new(4u64, 2u64)
+    provide { std.mem.Arena } { xs = std.slice.new(8u64, 3u64) }
+    xs[7] } }
+#arena_helper arena slice from a helper leaves the block
+fn NAME(c: bool) -> u64 { let xs: [u64] = provide { std.mem.Arena } { fresh(4) }; xs[0] }
+#map_values values view then insert
+fn NAME(c: bool) -> u64 { let m = Map.new<u64, str>(); m.insert(1, mk(1)); let t: u64 = 0
+    for x in m.values_view() { m.insert(t + 5, mk(2)); t += read(x) }
+    t }
+#ordmap ordered map view then remove
+fn NAME(c: bool) -> u64 { let m = std.OrderedMap.new<u64, str>(); m.insert(1, mk(1)); let g = m.get_view(1); m.clear()
+    if g is .Some(x) { read(x) } else { 0 } }
+#to_owned_chain view of a temporary
+fn NAME(c: bool) -> u64 { let w: view str = mk(3)[0..5]; read(w) }
+#temp_field view into a temporary struct
+fn NAME(c: bool) -> u64 { let w: view str = nameof(P { name: mk(1), tags: [] }); read(w) }
+#temp_trim trimmed view of a temporary
+fn NAME(c: bool) -> u64 { let w: view str = mk(3).trim_view(); read(w) }
+#temp_hold holder of a temporary
+fn NAME(c: bool) -> u64 { let h = hold(mk(3)); read(h.v) }
+#temp_first element view of a temporary vec
+fn NAME(c: bool) -> u64 { let w: view str = first(one(mk(3))); read(w) }
+#assign_self assign from a view of itself
+fn NAME(c: bool) -> u64 { let s = mk(3); let w: view str = s[5..20]; s = w.to_owned(); read(w) }
+#push_self push a view of itself
+fn NAME(c: bool) -> u64 { let s = mk(3); s.push(s[0..20]); s.len() }
+#push_self2 str push of own view held in a local
+fn NAME(c: bool) -> u64 { let s = mk(3); let w: view str = s; for i in 0..6 { s.push(w) }; s.len() }
+#array element of a fixed array replaced
+fn NAME(c: bool) -> u64 { let a: [str; 2] = [mk(1), mk(2)]; let w: view str = a[0]; a[0] = mk(5); read(w) }
+#array_idx element replaced through a variable index
+fn NAME(c: bool) -> u64 { let a: [str; 2] = [mk(1), mk(2)]; let i: u64 = 0; let w: view str = a[0]; a[i] = mk(5); read(w) }
+#nested_match nested enum payload changed by a method
+fn NAME(c: bool) -> u64 { let q = Q { e: E.A(mk(1)), n: 1 }
+    match q.e { .A(x) => { flip(mut q); read(x) }, .B(n) => n } }
+#guard payload changed in an arm guard's callee
+fn NAME(c: bool) -> u64 { let q = Q { e: E.A(mk(1)), n: 1 }
+    match q.e { .A(x) if flip2(mut q) => read(x), .A(_) => 1, .B(n) => n } }
+#boxrec view into a boxed record, box replaced
+fn NAME(c: bool) -> u64 { let b = Box.new(P { name: mk(1), tags: [] }); let w: view str = b.get_view().name; b = Box.new(P { name: mk(2), tags: [] }); read(w) }

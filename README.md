@@ -3,12 +3,14 @@
 [Blood](https://github.com/anomalyco/blood) says its compiler catches memory mistakes. This project
 writes random programs that try to get one past it, with Rust as the referee.
 
-So far, on Blood 0.0.21: **150,000 programs, no hole found.**
+So far, on Blood 0.0.23: **150,000 programs, no hole found.**
 
 ## Scoreboard
 
 | Release | Programs | Unsafe | Accepted programs run | Holes |
 |---|---|---|---|---|
+| 0.0.23 | 150,000 | 54,028 | 3,832 | **0** |
+| 0.0.22 | 150,000 | 54,028 | 3,832 | **0** |
 | 0.0.21 | 150,000 | 54,028 | 3,832 | **0** |
 | 0.0.20 | 150,000 | 54,028 | 3,832 | **0** |
 | 0.0.19 | 150,000 | 54,028 | 3,832 | **0** |
@@ -23,7 +25,7 @@ You need Go 1.24, `rustc`, Clang with its AddressSanitizer runtime (`libclang-rt
 24.04) and Blood.
 
     ./run.sh quick                  # 3,000 programs, under a minute on 4 cores
-    ./run.sh full                   # 150,000 programs, about 10 minutes
+    ./run.sh full                   # 150,000 programs, about 10 minutes, up to 20 GB of temporary files
     ./run.sh quick path/to/blood    # test another compiler
 
 To look somewhere new, build the generator with `go build -o break-blood .` and give it another `-seed`.

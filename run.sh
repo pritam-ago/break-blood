@@ -15,12 +15,15 @@ cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 go build -o "$work/break-blood" .
+# Keep the build cache here, not in the user's own: a full run writes tens of gigabytes.
+export BLOOD_CACHE_DIR="$work/cache"
 echo "$("$blood" --version) / $(rustc --version)"
 status=0
 part() {
 	name=$1; shift
 	echo "== $name"
 	"$work/break-blood" -blood "$blood" -work "$work/p" "$@" || status=1
+	rm -rf "$work/cache" "$work/p"
 }
 part "text, lists and records" -n $((60000 / d)) -seed 100000000 -batch 200 -temps 20
 part "closures, maps, enums and tasks, suspects run" -n $((60000 / d)) -seed 200000000 -batch 200 -temps 15 -deep -tasks -run -suspects
